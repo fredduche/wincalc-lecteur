@@ -36,7 +36,7 @@ button.sb[aria-pressed="true"]{background:var(--accent);border-color:var(--accen
 [data-ck]{margin-bottom:12px}
 label.ck{display:flex;align-items:center;gap:12px;font-weight:400;border:2px solid var(--border);border-radius:10px;padding:12px;margin:0 0 8px;cursor:pointer}
 label.ck input{width:22px;height:22px;flex:0 0 auto;margin:0;padding:0;accent-color:var(--accent)}
-[data-ck].ok label.ck{border-color:#276749;background:#eff9f1}
+[data-ck].ok label.ck:has(input:checked){border-color:#276749;background:#eff9f1}
 [data-ck].ko label.ck{border-color:#c0392b;background:#fff0ef}
 #sc{display:flex;justify-content:space-between;font-weight:700;font-size:15px;color:var(--muted);padding:0 4px}
 .secoue{animation:sec .4s}
