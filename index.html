@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-5x6WZ6iypMzkdfe8mc+UlqAAWbNN/ktCslp5yE5r7Io='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-jY/J1H9QsmIuxdGfvwGnDMCWCkOrX8XX0RJv+B2cY2E='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Énoncé de l’exercice</title>
@@ -29,6 +29,15 @@ button:disabled{opacity:.55}
 .msg.ok{color:var(--success)}.msg.ko{color:var(--danger)}
 .ind{margin:.3em 0 0}
 .et{font-size:44px;letter-spacing:6px;text-align:center;color:#e9a100;line-height:1.2}
+button.sb{flex:1;background:#fff;color:var(--text);border:2px solid var(--border);padding:10px;font-size:17px}
+button.sb[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.sg{display:flex;gap:8px;margin-bottom:8px}
+.titre{font-weight:700;margin:6px 0 8px}
+[data-ck]{margin-bottom:12px}
+label.ck{display:flex;align-items:center;gap:12px;font-weight:400;border:2px solid var(--border);border-radius:10px;padding:12px;margin:0 0 8px;cursor:pointer}
+label.ck input{width:22px;height:22px;flex:0 0 auto;margin:0;padding:0;accent-color:var(--accent)}
+[data-ck].ok label.ck{border-color:#276749;background:#eff9f1}
+[data-ck].ko label.ck{border-color:#c0392b;background:#fff0ef}
 #sc{display:flex;justify-content:space-between;font-weight:700;font-size:15px;color:var(--muted);padding:0 4px}
 .secoue{animation:sec .4s}
 @keyframes sec{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
@@ -69,7 +78,29 @@ const HINT={
  r:'Avez-vous retiré la réserve de sécurité de 10 % ?',
  s:'Vous semblez avoir trouvé la réserve de 10 % : on vous demande l’autonomie restante.',
  m:'La réponse est attendue en minutes, pas en heures.',
- n:'Arrondissez le résultat final à la minute la plus proche.'};
+ n:'Arrondissez le résultat final à la minute la plus proche.',
+ u:'Vous semblez avoir des grammes : on vous demande des milligrammes.',
+ h:'Vérifiez le « ÷ 100 » ou le « × 100 » : un pourcentage signifie « pour 100 ».',
+ v:'Vous semblez avoir un volume en ml : convertissez-le en gouttes.',
+ d:'Avez-vous tenu compte de la concentration du flacon ?',
+ y:'Une simple moyenne ne suffit pas : les deux volumes sont différents.',
+ k:'Vérifiez que chaque volume est associé à sa propre concentration.',
+ z:'Vous semblez avoir la masse de principe actif : on vous demande une concentration.',
+ t:'Les concentrations ne s’additionnent pas.',
+ P:'Perfusion : seul le volume réellement écoulé compte. Qu’en est-il du reste dans la poche ?',
+ M:'Avez-vous compté le médicament IV ?',
+ Q:'Médicament IV : combien de prises tombent dans la période du bilan ?',
+ V:'Avez-vous compté les vomissements ?',
+ F:'Avez-vous compté le dernier relevé, à 8h le lendemain ?',
+ B:'Vérifiez le relevé de 8h le premier jour : à quelle période appartient-il ?',
+ N:'Un relevé antérieur au début du bilan semble avoir été compté.',
+ T:'Sonde vésicale : des relevés partiels semblent additionnés en plus des vidanges.',
+ X:'Tous les relevés urinaires ne s’additionnent pas : revoyez ceux qui comptent.',
+ I:'Avez-vous pensé aux pertes insensibles liées à la température ?',
+ C:'Températures : plusieurs relevés ne s’additionnent pas, un seul compte.',
+ S:'Vérifiez le signe du bilan : entrées moins sorties.',
+ D:'Antibiotique en IM : choisissez un muscle volumineux. Le deltoïde convient-il ?',
+ O:'Il manque le site à privilégier pour un antibiotique en IM.'};
 const BRAVO=['Correct, félicitations !','Bravo, c’est juste !','Excellent calcul !','Exact, beau travail !','Parfait, c’est la bonne réponse !'];
 const memoire={};
 const lire=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return k in memoire?memoire[k]:d;}};
@@ -103,7 +134,7 @@ function confettis(){
   }
 }
 const etoiles=n=>'★'.repeat(n)+'☆'.repeat(3-n);
-function jeu(q){
+function jeu(q,type){
   zone.textContent='';
   if(!q||!Array.isArray(q.f)||!q.f.length||q.f.length>4)return;
   if(!window.crypto||!crypto.subtle){zone.appendChild(el('div','card','Votre navigateur ne permet pas la vérification.'));return;}
@@ -112,20 +143,35 @@ function jeu(q){
   const compteurs=()=>{const s=session();sc.textContent='';sc.append(el('span',null,'★ '+s.etoiles+' étoile'+(s.etoiles>1?'s':'')),el('span',null,'Série du 1er coup : '+s.serie));};
   const form=el('form','card');form.noValidate=true;
   const champs=q.f.map((f,i)=>{
+    if(f[2]===3){
+      const boite=el('div');boite.dataset.ck='1';
+      const cases=(Array.isArray(f[4])?f[4].slice(0,5):[]).map(nom=>{const l=el('label','ck'),c=el('input');c.type='checkbox';l.append(c,el('span',null,String(nom)));c.addEventListener('change',()=>boite.className='');boite.appendChild(l);return c;});
+      form.append(el('div','titre',String(f[0])),boite);
+      return{inp:boite,cases,nom:'Sites',h:String(f[3])};
+    }
     const lab=el('label',null,String(f[0]));lab.htmlFor='r'+i;
     const inp=el('input');inp.id='r'+i;inp.inputMode='decimal';inp.autocomplete='off';inp.maxLength=15;
-    const l=el('div','l');l.append(inp,el('strong',null,String(f[1])));form.append(lab,l);
+    const l=el('div','l');l.append(inp,el('strong',null,String(f[1])));
+    const signe={v:''};
+    if(f[2]===2){
+      const g=el('div','sg');
+      const bts=[['+','+ Positif'],['-','− Négatif']].map(([s,t])=>{const b=el('button','sb',t);b.type='button';b.setAttribute('aria-pressed','false');
+        b.addEventListener('click',()=>{if(inp.readOnly)return;signe.v=s;inp.className='';bts.forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));});g.appendChild(b);return b;});
+      form.append(lab,g,l);
+    }else form.append(lab,l);
     inp.addEventListener('input',()=>inp.className='');
-    return{inp,nom:String(f[0]),mil:f[2]===1,h:String(f[3])};
+    return{inp,signe,sig:f[2]===2,nom:String(f[0]),mil:f[2]===1||f[2]===2,h:String(f[3])};
   });
   const btn=el('button',null,'Vérifier');btn.type='submit';form.appendChild(btn);
   const res=el('div','card');res.setAttribute('aria-live','polite');res.hidden=true;
   zone.append(sc,form,res);compteurs();
+  if(type==='IM-CALCULS')zone.insertBefore(el('div','card','La localisation précise de chaque site sera corrigée en classe.'),res);
   function reussi(n,neuf){
     res.textContent='';res.hidden=false;
     res.append(el('div','et',etoiles(n)),el('div','msg ok','✔ '+(neuf?BRAVO[Math.floor(Math.random()*BRAVO.length)]:'Exercice déjà réussi.')));
     res.appendChild(el('p','ind',n===3?'Juste du premier coup.':'Réussi après correction : visez le premier coup au prochain exercice.'));
-    champs.forEach(c=>{c.inp.className='ok';c.inp.readOnly=true;});btn.hidden=true;
+    res.appendChild(el('p','ind','Exercice suivant : scannez le nouveau QR code. Vos étoiles sont conservées sur ce téléphone.'));
+    champs.forEach(c=>{c.inp.className='ok';c.inp.readOnly=true;if(c.cases)c.cases.forEach(x=>x.disabled=true);});form.querySelectorAll('.sb').forEach(b=>b.disabled=true);btn.hidden=true;
   }
   const deja=lire(cle,null);
   if(deja&&deja.gagne)reussi(deja.gagne,false);
@@ -133,13 +179,15 @@ function jeu(q){
   form.addEventListener('submit',async ev=>{
     ev.preventDefault();
     if(occupe||btn.hidden)return;
-    const vals=champs.map(c=>nombre(c.inp.value,c.mil));
+    if(champs.some(c=>c.sig&&!c.signe.v&&Number(nombre(c.inp.value,c.mil))!==0)){res.hidden=false;res.textContent='';res.appendChild(el('div','msg ko','Choisissez le signe du bilan : positif ou négatif.'));return;}
+    if(champs.some(c=>c.cases&&!c.cases.some(x=>x.checked))){res.hidden=false;res.textContent='';res.appendChild(el('div','msg ko','Cochez au moins un site d’injection.'));return;}
+    const vals=champs.map(c=>{if(c.cases)return c.cases.map(x=>x.checked?'1':'0').join('');const n=nombre(c.inp.value,c.mil);return n!==null&&c.sig&&c.signe.v==='-'&&n!=='0'?'-'+n:n;});
     if(vals.some(v=>v===null)){res.hidden=false;res.textContent='';res.appendChild(el('div','msg ko','Saisissez un nombre dans chaque case (sans unité).'));return;}
     occupe=true;btn.disabled=true;btn.textContent='Vérification…';
     const verdicts=await Promise.all(champs.map(async(c,i)=>{
       const h=await empreinte(sel,i,vals[i]);
       if(c.h.slice(0,7)===h)return{ok:true};
-      for(let k=7;k+8<=c.h.length;k+=8)if(c.h.slice(k+1,k+8)===h)return{ok:false,code:c.h[k]};
+      for(let k=7;k+8<=c.h.length;k+=8)if(c.h.slice(k+1,k+8)===h)return c.h[k]==='='?{ok:true}:{ok:false,code:c.h[k]};
       return{ok:false};
     }));
     occupe=false;btn.disabled=false;btn.textContent='Vérifier';
@@ -182,7 +230,7 @@ async function afficher(){
     const d=JSON.parse(new TextDecoder().decode(u));
     lab.textContent=String(d.c).slice(0,60);
     copie(new DOMParser().parseFromString(String(d.e),'text/html').body,out);
-    jeu(d.q);
+    jeu(d.q,String(d.c));
   }catch(e){out.textContent='Lien incomplet : scannez de nouveau le QR code.';}
 }
 window.addEventListener('hashchange',afficher);
