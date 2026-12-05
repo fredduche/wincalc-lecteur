@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qruJFIfeg7OCgotH0jX0Yc/g3MBj6VX8sOwUlW/w7Dk='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-5x6WZ6iypMzkdfe8mc+UlqAAWbNN/ktCslp5yE5r7Io='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Énoncé de l’exercice</title>
@@ -16,11 +16,31 @@ table{width:100%;border-collapse:collapse;margin-top:.4em;font-size:.95em}
 th,td{border:1px solid var(--border);padding:.3em .5em;text-align:left;overflow-wrap:normal}
 th{background:#e6f3f2;color:var(--accent)}
 @media (max-width:700px){#e div[style*="display:flex"]{flex-direction:column!important;align-items:stretch!important}}
+#z{max-width:760px;margin:10px auto 0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:14px;margin-bottom:10px}
+label{display:block;font-weight:700;margin:0 0 4px}
+.l{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+input{flex:1;min-width:0;font:inherit;font-size:22px;padding:10px;border:2px solid var(--border);border-radius:8px}
+input.ok{border-color:var(--success);background:#eefaf1}
+input.ko{border-color:var(--danger);background:#fdf0ee}
+button{width:100%;font:700 19px Arial,sans-serif;padding:14px;border:0;border-radius:9px;background:var(--accent);color:#fff}
+button:disabled{opacity:.55}
+.msg{font-weight:700;font-size:20px}
+.msg.ok{color:var(--success)}.msg.ko{color:var(--danger)}
+.ind{margin:.3em 0 0}
+.et{font-size:44px;letter-spacing:6px;text-align:center;color:#e9a100;line-height:1.2}
+#sc{display:flex;justify-content:space-between;font-weight:700;font-size:15px;color:var(--muted);padding:0 4px}
+.secoue{animation:sec .4s}
+@keyframes sec{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.conf{position:fixed;top:-14px;width:9px;height:14px;pointer-events:none;animation:chute linear forwards}
+@keyframes chute{to{transform:translateY(110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.secoue{animation:none}.conf{display:none}}
 </style>
 </head>
 <body>
 <div id="c"></div>
 <main id="e"></main>
+<div id="z"></div>
 <script>
 (async()=>{
 const out=document.getElementById('e'),lab=document.getElementById('c');
@@ -38,8 +58,117 @@ function copie(src,dst){
     copie(n,el);dst.appendChild(el);
   }
 }
+const zone=document.getElementById('z');
+const HINT={
+ g:'Votre résultat est 10 fois trop grand : vérifiez la virgule et les zéros.',
+ p:'Votre résultat est 10 fois trop petit : vérifiez la virgule et les zéros.',
+ i:'La formule semble inversée : qu’est-ce qui doit être divisé par quoi ?',
+ a:'Vous semblez avoir un nombre d’ampoules : on vous demande un volume.',
+ j:'C’est la quantité sur 24 heures : on vous demande une seule prise.',
+ w:'Avez-vous tenu compte du poids du patient ?',
+ r:'Avez-vous retiré la réserve de sécurité de 10 % ?',
+ s:'Vous semblez avoir trouvé la réserve de 10 % : on vous demande l’autonomie restante.',
+ m:'La réponse est attendue en minutes, pas en heures.',
+ n:'Arrondissez le résultat final à la minute la plus proche.'};
+const BRAVO=['Correct, félicitations !','Bravo, c’est juste !','Excellent calcul !','Exact, beau travail !','Parfait, c’est la bonne réponse !'];
+const memoire={};
+const lire=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return k in memoire?memoire[k]:d;}};
+const ecrire=(k,v)=>{memoire[k]=v;try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const b64=u=>{let s='';u.forEach(c=>s+=String.fromCharCode(c));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
+const octets=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function empreinte(sel,i,val){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(i+'|'+val),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',salt:sel,iterations:50000,hash:'SHA-256'},k,40);
+  return b64(new Uint8Array(b));
+}
+function nombre(t,milliers){
+  let s=t.replace(/\s/g,'');
+  if(milliers&&/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
+  s=s.replace(',','.');
+  if(!/^(\d+(\.\d*)?|\.\d+)$/.test(s))return null;
+  return String(Number(s));
+}
+function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n;}
+function session(){
+  let s=lire('wc_seance',null);
+  if(!s||Date.now()-s.t>6*3600e3)s={t:Date.now(),etoiles:0,serie:0,juste:0};
+  return s;
+}
+function confettis(){
+  const C=['#0d7a74','#c97a12','#c0392b','#276749','#2e74b5','#e9a100'];
+  for(let i=0;i<70;i++){
+    const c=el('div','conf');c.style.left=Math.random()*100+'vw';c.style.background=C[i%C.length];
+    c.style.animationDuration=1.6+Math.random()*1.6+'s';c.style.animationDelay=Math.random()*.4+'s';
+    document.body.appendChild(c);setTimeout(()=>c.remove(),3800);
+  }
+}
+const etoiles=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+function jeu(q){
+  zone.textContent='';
+  if(!q||!Array.isArray(q.f)||!q.f.length||q.f.length>4)return;
+  if(!window.crypto||!crypto.subtle){zone.appendChild(el('div','card','Votre navigateur ne permet pas la vérification.'));return;}
+  const sel=octets(String(q.s)),cle='wc_ex_'+String(q.s).slice(0,16);
+  const sc=el('div');sc.id='sc';
+  const compteurs=()=>{const s=session();sc.textContent='';sc.append(el('span',null,'★ '+s.etoiles+' étoile'+(s.etoiles>1?'s':'')),el('span',null,'Série du 1er coup : '+s.serie));};
+  const form=el('form','card');form.noValidate=true;
+  const champs=q.f.map((f,i)=>{
+    const lab=el('label',null,String(f[0]));lab.htmlFor='r'+i;
+    const inp=el('input');inp.id='r'+i;inp.inputMode='decimal';inp.autocomplete='off';inp.maxLength=15;
+    const l=el('div','l');l.append(inp,el('strong',null,String(f[1])));form.append(lab,l);
+    inp.addEventListener('input',()=>inp.className='');
+    return{inp,nom:String(f[0]),mil:f[2]===1,h:String(f[3])};
+  });
+  const btn=el('button',null,'Vérifier');btn.type='submit';form.appendChild(btn);
+  const res=el('div','card');res.setAttribute('aria-live','polite');res.hidden=true;
+  zone.append(sc,form,res);compteurs();
+  function reussi(n,neuf){
+    res.textContent='';res.hidden=false;
+    res.append(el('div','et',etoiles(n)),el('div','msg ok','✔ '+(neuf?BRAVO[Math.floor(Math.random()*BRAVO.length)]:'Exercice déjà réussi.')));
+    res.appendChild(el('p','ind',n===3?'Juste du premier coup.':'Réussi après correction : visez le premier coup au prochain exercice.'));
+    champs.forEach(c=>{c.inp.className='ok';c.inp.readOnly=true;});btn.hidden=true;
+  }
+  const deja=lire(cle,null);
+  if(deja&&deja.gagne)reussi(deja.gagne,false);
+  let occupe=false;
+  form.addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    if(occupe||btn.hidden)return;
+    const vals=champs.map(c=>nombre(c.inp.value,c.mil));
+    if(vals.some(v=>v===null)){res.hidden=false;res.textContent='';res.appendChild(el('div','msg ko','Saisissez un nombre dans chaque case (sans unité).'));return;}
+    occupe=true;btn.disabled=true;btn.textContent='Vérification…';
+    const verdicts=await Promise.all(champs.map(async(c,i)=>{
+      const h=await empreinte(sel,i,vals[i]);
+      if(c.h.slice(0,7)===h)return{ok:true};
+      for(let k=7;k+8<=c.h.length;k+=8)if(c.h.slice(k+1,k+8)===h)return{ok:false,code:c.h[k]};
+      return{ok:false};
+    }));
+    occupe=false;btn.disabled=false;btn.textContent='Vérifier';
+    if(!form.isConnected)return;
+    const e=lire(cle,{essais:0,gagne:0});e.essais++;
+    const tout=verdicts.every(v=>v.ok),s=session();s.t=Date.now();
+    verdicts.forEach((v,i)=>champs[i].inp.className=v.ok?'ok':'ko');
+    if(tout){
+      e.gagne=Math.max(1,4-e.essais);s.etoiles+=e.gagne;s.juste++;
+      if(e.essais===1)s.serie++;
+      ecrire(cle,e);ecrire('wc_seance',s);compteurs();reussi(e.gagne,true);
+      if(e.essais===1&&s.serie>=3)res.appendChild(el('p','ind','🔥 '+s.serie+' réussites du premier coup d’affilée !'));
+      confettis();
+    }else{
+      if(e.essais===1)s.serie=0;
+      ecrire(cle,e);ecrire('wc_seance',s);compteurs();
+      res.hidden=false;res.textContent='';
+      res.appendChild(el('div','msg ko','✘ Erreur, réessayez.'));
+      verdicts.forEach((v,i)=>{
+        const pre=champs.length>1?champs[i].nom+' : ':'';
+        if(v.ok){if(champs.length>1)res.appendChild(el('p','ind',pre+'correct.'));}
+        else res.appendChild(el('p','ind',pre+(HINT[v.code]||'Relisez l’énoncé et reprenez votre calcul étape par étape.')));
+      });
+      res.classList.remove('secoue');void res.offsetWidth;res.classList.add('secoue');
+    }
+  });
+}
 async function afficher(){
-  out.textContent='';lab.textContent='';
+  out.textContent='';lab.textContent='';zone.textContent='';
   const h=location.hash.slice(1);
   if(!h){out.textContent='Scannez le QR code affiché en classe.';return;}
   try{
@@ -53,6 +182,7 @@ async function afficher(){
     const d=JSON.parse(new TextDecoder().decode(u));
     lab.textContent=String(d.c).slice(0,60);
     copie(new DOMParser().parseFromString(String(d.e),'text/html').body,out);
+    jeu(d.q);
   }catch(e){out.textContent='Lien incomplet : scannez de nouveau le QR code.';}
 }
 window.addEventListener('hashchange',afficher);
