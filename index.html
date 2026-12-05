@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qruJFIfeg7OCgotH0jX0Yc/g3MBj6VX8sOwUlW/w7Dk='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Énoncé de l’exercice</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--border:#d1d8e8;--accent:#0d7a74;--accent2:#c97a12;--danger:#c0392b;--text:#1a202c;--muted:#5a6578;--success:#276749;--white:#1a202c}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;font-size:17px;line-height:1.55}
+main{max-width:760px;margin:0 auto;background:var(--card);border:1px solid var(--border);border-radius:11px;padding:14px;overflow-wrap:anywhere}
+#c{max-width:760px;margin:0 auto 8px;color:var(--accent);font-weight:700;font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:.4em;font-size:.95em}
+th,td{border:1px solid var(--border);padding:.3em .5em;text-align:left;overflow-wrap:normal}
+th{background:#e6f3f2;color:var(--accent)}
+@media (max-width:700px){#e div[style*="display:flex"]{flex-direction:column!important;align-items:stretch!important}}
+</style>
+</head>
+<body>
+<div id="c"></div>
+<main id="e"></main>
+<script>
+(async()=>{
+const out=document.getElementById('e'),lab=document.getElementById('c');
+const TAGS=new Set(['DIV','SPAN','P','STRONG','B','EM','I','BR','TABLE','THEAD','TBODY','TR','TH','TD','UL','OL','LI','SUP','SUB','HR','SMALL','U']);
+const DROP=new Set(['SCRIPT','STYLE','TEMPLATE','IFRAME','OBJECT','SVG','MATH','NOSCRIPT']);
+function copie(src,dst){
+  for(const n of src.childNodes){
+    if(n.nodeType===3){dst.appendChild(document.createTextNode(n.nodeValue));continue;}
+    if(n.nodeType!==1||DROP.has(n.tagName.toUpperCase()))continue;
+    if(!TAGS.has(n.tagName)){copie(n,dst);continue;}
+    const el=document.createElement(n.tagName);
+    const st=n.getAttribute('style');
+    if(st&&!/url|expression|@|\\|position/i.test(st))el.setAttribute('style',st);
+    for(const a of ['colspan','rowspan']){const v=n.getAttribute(a);if(/^\d{1,2}$/.test(v||''))el.setAttribute(a,v);}
+    copie(n,el);dst.appendChild(el);
+  }
+}
+async function afficher(){
+  out.textContent='';lab.textContent='';
+  const h=location.hash.slice(1);
+  if(!h){out.textContent='Scannez le QR code affiché en classe.';return;}
+  try{
+    const bin=atob(h.slice(1).replace(/-/g,'+').replace(/_/g,'/'));
+    let u=Uint8Array.from(bin,c=>c.charCodeAt(0));
+    if(h[0]==='1'){
+      if(!window.DecompressionStream){out.textContent='Votre navigateur est trop ancien : mettez-le à jour.';return;}
+      u=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    }
+    if(u.length>60000)throw 0;
+    const d=JSON.parse(new TextDecoder().decode(u));
+    lab.textContent=String(d.c).slice(0,60);
+    copie(new DOMParser().parseFromString(String(d.e),'text/html').body,out);
+  }catch(e){out.textContent='Lien incomplet : scannez de nouveau le QR code.';}
+}
+window.addEventListener('hashchange',afficher);
+afficher();
+})();
+</script>
+</body>
+</html>
