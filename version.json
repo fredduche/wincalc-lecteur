@@ -1,1 +1,1 @@
-{"version": "2.0", "note": "nouvelle présentation"}
+{"version": "2.0.2", "note": "un résultat juste encodé dans la mauvaise zone de réponse affiche désormais un message d’avertissement (19/12/2026)."}
